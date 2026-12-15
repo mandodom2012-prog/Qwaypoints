@@ -1,5 +1,4 @@
 
-
 name: Build BaseFinder
 
 on:
@@ -20,24 +19,36 @@ jobs:
           distribution: temurin
           java-version: '21'
 
-      - name: Setup Gradle 8.12
+      - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.12'
 
-      - name: Check project files
+      - name: Find and build project
+        id: build
+        shell: bash
         run: |
-          echo "Repository contents:"
-          ls -la
-          echo "Searching for Gradle project:"
-          find . -maxdepth 4 \( -name build.gradle -o -name build.gradle.kts -o -name settings.gradle -o -name settings.gradle.kts \)
+          echo "Searching for Gradle project..."
 
-      - name: Build BaseFinder
-        run: gradle -p basefinder build
+          BUILD_FILE=$(find . -type f \( -name build.gradle -o -name build.gradle.kts \) -not -path '*/.gradle/*' | head -n 1)
 
-      - name: Upload compiled JAR
+          if [ -z "$BUILD_FILE" ]; then
+            echo "ERROR: build.gradle not found!"
+            find . -maxdepth 4 -type f
+            exit 1
+          fi
+
+          PROJECT_DIR=$(dirname "$BUILD_FILE")
+
+          echo "Found project in: $PROJECT_DIR"
+          echo "project_dir=$PROJECT_DIR" >> "$GITHUB_OUTPUT"
+
+          gradle -p "$PROJECT_DIR" build
+
+      - name: Upload JAR
         uses: actions/upload-artifact@v4
         with:
           name: BaseFinder-JAR
-          path: basefinder/build/libs/*.jar
+          path: '**/build/libs/*.jar'
           if-no-files-found: error
+ 
